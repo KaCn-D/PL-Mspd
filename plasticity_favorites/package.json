@@ -1,0 +1,6 @@
+{
+  "name": "pl-mspd-favorites-reorder",
+  "private": true,
+  "scripts": { "test": "node --test test/reorder.test.cjs" },
+  "devDependencies": { "playwright": "1.62.1" }
+}
