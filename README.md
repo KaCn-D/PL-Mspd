@@ -1,10 +1,35 @@
 # PL-Mspd 紧固件生成器
 
-为 Plasticity 生成可导入的螺钉、螺栓、螺母、垫圈和螺纹刀具。第一版使用 Windows 桌面窗口或命令行生成 STEP B-Rep。Plasticity 通过「导入/追加」将实体放进模型。应用内的参数窗口与原生命令注册仍需要适用于当前版本的可验证接口。 [Plasticity 导入手册](https://plasticity-document-revisions.vercel.app/plasticity-essentials/import-export)
+在 Plasticity 建模窗口点击「紧固件」，设置规格后选择「生成到当前文档」。插件后台生成临时 STEP，通过一个 Plasticity 导入命令追加实体，并在本次操作结束后清理临时文件。
 
 功能范围参考 Rhino 的 BoltGen，包括多种头部及驱动槽、实体螺纹、螺母和内螺纹刀具。CAD 几何使用 build123d 及 bd_warehouse（OpenCascade）。 [McNeel 的 BoltGen 介绍](https://blog.jp.rhino3d.com/2013/05/boltgen.html) · [内螺纹刀具与螺母功能](https://blog.jp.rhino3d.com/2013/06/boltgen-171.html) · [bd_warehouse 紧固件文档](https://bd-warehouse.readthedocs.io/en/latest/fastener.html)
 
-## Windows 启动
+## 在 Plasticity 中使用
+
+本版适配 **Windows 版 Plasticity 26.1.3**，使用同仓库装配插件采用的本地会话接入方式。安装 64 位 Python 3.12 和 Node.js 22 或更新版本，下载本分支。 [PlasticityMCP 26.1.3 接入说明](https://github.com/ozymandi/PlasticityMCP/tree/5171cd6)
+
+1. 如果已准备好装配插件使用的 PlasticityMCP，可复用其 `mcp-server\dist\index.js`。首次准备时，在单独目录克隆 PlasticityMCP 并构建。
+
+   ```powershell
+   git clone https://github.com/ozymandi/PlasticityMCP.git
+   git -C PlasticityMCP checkout 5171cd6
+   cd PlasticityMCP\mcp-server
+   npm ci
+   npm run build
+   ```
+
+2. 保存并关闭普通模式启动的 Plasticity。打开本分支所在目录的 PowerShell，将以下路径换成实际位置并运行。第一次启动会创建 `.venv` 并安装几何依赖。
+
+   ```powershell
+   .\Start-Fasteners-In-Plasticity.cmd --mcp "D:\PlasticityMCP\mcp-server\dist\index.js" --exe "E:\Plasticity\app-26.1.3\Plasticity.exe"
+   ```
+
+   如果已用 PlasticityMCP 启动 Plasticity，直接运行 `.\Start-Fasteners-In-Plasticity.cmd` 即可接入。发现多个建模窗口时，使用 `--target <窗口 ID>` 选择目标窗口。
+
+3. 保持启动终端运行。在 Plasticity 窗口右下角点 **「紧固件」**，选类型、规格和长度，再点 **「生成到当前文档」**。默认是 M6 × 20 内六角圆柱头。导入成功后，可用 Plasticity 的 `Ctrl+Z` 撤销此次追加。
+4. 在面板内点「关闭插件」结束本次接入。生成期间切换文档或修改建模历史时，插件会提示在目标文档重新生成。
+
+## 独立生成器
 
 1. 安装 64 位 Python 3.12，保留 Python Launcher 和 Tcl/Tk。下载并解压分支，或用 Git 检出分支。
 2. 双击 `Start-Fasteners.cmd`。首次运行会创建项目内的 `.venv` 并从 PyPI 安装几何依赖。
@@ -44,12 +69,17 @@
 | --- | --- |
 | `pl_fasteners/catalog.py` | 零件类型、尺寸、参数校验、文件命名 |
 | `pl_fasteners/geometry.py` | 几何构造、合并和校验封闭实体、STEP 写出 |
-| `pl_fasteners/gui.py` | Windows 桌面入口和异步导出 |
+| `pl_fasteners/plasticity_worker.py` | 将同一规格表及几何生成接口提供给应用内命令 |
+| `plasticity_fasteners/` | 窗口连接、参数面板、原生导入命令、后台调度 |
+| `pl_fasteners/gui.py` | 独立桌面生成窗口 |
 | `pl_fasteners/__main__.py` | 命令行入口 |
-| `tests/test_fasteners.py` | 螺纹、长度基准、布尔与 STEP 回读检查 |
+| `tests/`、`plasticity_fasteners/test/` | 几何、STEP 回读、当前文档追加和错误恢复检查 |
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+node --test plasticity_fasteners/test/host.test.mjs
 ```
 
-在 Plasticity 中验收时，导入 M6 × 20 圆柱头并测量头下长度，确认杆和螺纹为单个 Solid。导入 M6 内螺纹刀具，对试块执行 Difference，再用剖面观察孔壁螺旋牙。云端验证涵盖几何内核和 STEP 往返，Windows 上的 Plasticity 导入及放置仍需实机确认。
+云端验证覆盖 10 项几何与 STEP 测试、5 项宿主适配测试，以及 Chromium 模拟宿主中的按钮、生成、追加、撤销和临时文件清理。模拟流程生成的 M6 × 20 实体已用独立 CAD 读取器回读。
+
+Windows 实机验收使用默认 M6 × 20 圆柱头。点击「生成到当前文档」后，确认当前模型新增一个 Solid，头下长度为 20 mm。按一次 `Ctrl+Z`，确认只撤销此次追加。孔加工可生成 M6 内螺纹刀具，对试块执行 Difference 并观察剖面。

@@ -10,8 +10,10 @@ if errorlevel 1 (
     ".venv\Scripts\python.exe" -m pip install -r requirements.txt
     if errorlevel 1 goto failed
 )
+if /i "%~1"=="--prepare" goto ready
 ".venv\Scripts\python.exe" -m pl_fasteners
 if errorlevel 1 goto failed
+:ready
 popd
 exit /b 0
 
