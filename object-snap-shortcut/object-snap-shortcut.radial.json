@@ -1,0 +1,11 @@
+{
+  "name": "Object Snap Shortcut",
+  "command": "kacn-d:object-snap-shortcut",
+  "items": [
+    {
+      "command": "snaps:toggle-snap",
+      "icon": "",
+      "label": "Toggle Object Snapping"
+    }
+  ]
+}
